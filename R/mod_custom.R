@@ -1,9 +1,13 @@
 # Custom results (design plan sections 4.4 and 6.3).
 # Form -> specification -> sh_validate_spec() -> hash. A catalogue hit shows the
-# saved results (no run). Otherwise Run starts sh_run_configuration() from the
+# saved results (no run). Otherwise Run starts sh_run_custom() from the
 # vendored core in a background R process (callr), with per-country progress,
 # Cancel, one run per session, an instance-wide concurrency cap with a queue,
-# a timeout, and a per-process LRU cache keyed by hash and geography.
+# a timeout, and a per-process LRU cache keyed by hash, geography and the hash
+# of the custom input values that apply (Inputs tab; this session only).
+# With custom input values the run recalculates the affected inputs and
+# re-projects the comparator where they change it; a catalogue match is then
+# never used, because saved results assume the base inputs.
 
 CUSTOM <- new.env()
 CUSTOM$active <- character(0)      # session tokens holding a run slot
@@ -37,14 +41,23 @@ cache_put <- function(key, x) {
   if (length(CUSTOM$cache) > CUSTOM_CACHE_MAX) CUSTOM$cache <- CUSTOM$cache[-seq_len(length(CUSTOM$cache) - CUSTOM_CACHE_MAX)]
 }
 
-# Runs in the background process: only the vendored core is used.
-run_custom_bg <- function(dir, spec_json, progress_file) {
+# Runs in the background process: only the vendored core is used. `overrides`
+# (input_id, value) are the custom input values of the calling session; the
+# locked inputs on disk are only read.
+run_custom_bg <- function(dir, spec_json, progress_file, overrides = NULL) {
   suppressWarnings(suppressMessages(library(data.table)))
   for (f in sort(list.files(file.path(dir, "model", "R"), pattern = "\\.R$", full.names = TRUE))) source(f)
   L <- readRDS(file.path(dir, "model", "locked_inputs.rds")); R <- readRDS(file.path(dir, "model", "reference_runs.rds"))
   spec <- sh_spec_from_json(spec_json)
   writeLines(sprintf("0 %d -", length(spec$geography)), progress_file)
-  sh_run_configuration(L, R, spec, progress = function(k, n, i) writeLines(sprintf("%d %d %s", k, n, i), progress_file))
+  prog <- function(k, n, i) writeLines(sprintf("%d %d %s", k, n, i), progress_file)
+  inp <- file.path(dir, "data", "inputs.rds")
+  if (!file.exists(inp)) {
+    out <- sh_run_configuration(L, R, spec, progress = prog)
+    out$policy <- sh_policy_applicability(spec, L$policy_status)
+    return(out)
+  }
+  sh_run_custom(L, R, spec, readRDS(inp), overrides, progress = prog)
 }
 
 custom_ui <- function(id, bundle) {
@@ -71,6 +84,7 @@ custom_ui <- function(id, bundle) {
           checkboxInput(ns("replace"), "REPLACE", TRUE)),
       div(class = "d-flex gap-2", selectInput(ns("ph_start"), "Scale-up start", choices = yrs, selected = 2026, width = "50%"),
           selectInput(ns("ph_target"), "target", choices = 2026:2045, selected = 2030, width = "50%")),
+      if (!is.null(bundle$inputs)) tagList(h3(class = "form-section", "Model inputs"), uiOutput(ns("inputs_note"))),
       div(class = "d-flex flex-wrap gap-2 align-items-start",
           actionButton(ns("reset"), "Reset to default", class = "btn-sm btn-outline-secondary"),
           fileInput(ns("load_json"), NULL, accept = ".json", buttonLabel = "Load JSON…", placeholder = "configuration file", width = "100%"))
@@ -85,10 +99,12 @@ custom_ui <- function(id, bundle) {
   )
 }
 
-custom_server <- function(id, bundle, prefill = reactive(NULL)) {
+custom_server <- function(id, bundle, prefill = reactive(NULL), inputs = NULL, on_edit_inputs = NULL) {
   moduleServer(id, function(input, output, session) {
     if (!isTRUE(bundle$custom_available)) return(invisible(NULL))
     ns <- session$ns; core <- bundle$core; defs <- bundle$defs
+    has_inputs <- !is.null(bundle$inputs)
+    overrides <- if (!is.null(inputs)) inputs$overrides else reactive(list())
     lim <- custom_limits(bundle)
     token <- session$token
     job <- reactiveValues(status = "idle", proc = NULL, started = NULL, progress = c(0, 0), key = NULL, spec = NULL, error = NULL,
@@ -135,6 +151,11 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
         showNotification("This file is not a Future-milestones configuration from this tool.", type = "error"); return()
       }
       set_form(sp, sp$geography)
+      if (!is.null(sp$custom_inputs) && !is.null(inputs) && has_inputs) {
+        inputs$set(sp$custom_inputs)
+        n <- length(isolate(inputs$overrides()))
+        showNotification(sprintf("Loaded %d custom input value%s (see the Inputs tab).", n, if (n == 1) "" else "s"), type = "message")
+      }
     })
 
     spec <- reactive({
@@ -151,20 +172,39 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
     spec_d <- debounce(spec, 250)
     validation <- reactive(core$sh_validate_spec(spec_d(), model_inputs(bundle)$L$anchors))
     hash <- reactive(core$sh_spec_hash(spec_d()))
-    key <- reactive(paste(hash(), paste(core$sh_spec_normalise(spec_d())$geography, collapse = "-"), sep = "|"))
+    geo <- reactive(core$sh_spec_normalise(spec_d())$geography)
+    # custom input values that apply to this geography, their hash and validity
+    rel <- reactive(if (has_inputs) core$sh_inputs_relevant(bundle$inputs, overrides(), geo())
+                    else data.table::data.table(input_id = character(), value = numeric()))
+    ihash <- reactive(if (nrow(rel())) core$sh_inputs_hash(bundle$inputs, rel(), geo()) else "")
+    ivalid <- reactive(if (nrow(rel())) core$sh_validate_inputs(bundle$inputs, rel())
+                       else list(ok = TRUE, errors = data.table::data.table(input_id = character(), message = character())))
+    key <- reactive(paste(hash(), paste(geo(), collapse = "-"), ihash(), sep = "|"))
     match_row <- reactive({
+      if (nrow(rel())) return(NULL)          # saved results assume the base inputs
       m <- bundle$catalogue[role == "scenario" & status == "ok" & spec_hash == hash()]
       if (nrow(m)) m[1] else NULL
     })
+    # comparator re-projections a run needs (for the time estimate)
+    n_comparator <- function(r, g) {
+      if (is.null(r) || !nrow(r)) return(0L)
+      x <- bundle$inputs[match(r$input_id, input_id)]
+      if (any(x$kind == "clin_param" & x$model_key %in% c("W_DM", "LAG_L"))) return(length(g))
+      length(intersect(g, x[kind == "prevalence" | (kind == "anchor_count" & anchor %in% c("pre", "ach")), location_id]))
+    }
 
     # --- results state --------------------------------------------------------
-    make_state <- function(sp, rows, coverage, policy, run_type, matched = NULL, run_at = NULL) {
+    make_state <- function(sp, rows, coverage, policy, run_type, matched = NULL, run_at = NULL, ov = NULL, run_inputs = NULL) {
       nn <- core$sh_spec_normalise(sp)
       locs <- if (setequal(nn$geography, core$SH_COUNTRY_IDS)) c(core$SH_REGION_ID, core$SH_COUNTRY_IDS) else nn$geography
       cmp <- bundle$catalogue[role == "scenario" & starting_point == "future_milestones" & compare_default & status == "ok"]
       cmp_rows <- lapply(cmp$scenario_id, function(id) bundle$results[.(id)][location_id %in% locs])
-      lab <- if (!is.null(matched)) matched$label else custom_label(sp)
-      list(key = paste(core$sh_spec_hash(sp), paste(nn$geography, collapse = "-"), sep = "|"),
+      ch <- inputs_changed_table(bundle, ov, nn$geography)
+      ih <- if (nrow(ch)) core$sh_inputs_hash(bundle$inputs, ov, nn$geography) else ""
+      lab <- if (!is.null(matched)) matched$label else custom_label(sp, nrow(ch))
+      list(key = paste(core$sh_spec_hash(sp), paste(nn$geography, collapse = "-"), ih, sep = "|"),
+           inputs = list(n = nrow(ch), changed = ch, hash = ih, comparator_recomputed = run_inputs$comparator_recomputed %||% character(0),
+                         text = inputs_changed_text(ch)),
            label = lab, comparator_label = defs[type == "comparator" & id == "FM_COMPARATOR", label],
            starting_point = "future_milestones", impl = core$sh_spec_impl_years(sp), run_type = run_type,
            matched = !is.null(matched), scenario_id = if (!is.null(matched)) matched$scenario_id else NA_character_,
@@ -172,10 +212,10 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
            rows = rows[location_id %in% locs], coverage = coverage[location_id %in% locs], policy = policy,
            locations = locs, target_year = nn$spec$clinical$target_year %||% 2025L,
            compare = data.table::data.table(cid = c(paste(core$sh_spec_hash(sp), paste(nn$geography, collapse = "-"), sep = "|"), cmp$scenario_id),
-                                            label = c(if (!is.null(matched)) matched$short_label else "This configuration", cmp$short_label),
+                                            label = c(if (!is.null(matched)) matched$short_label else if (nrow(ch)) "This configuration (custom inputs)" else "This configuration", cmp$short_label),
                                             rows = c(list(rows[location_id %in% locs]), cmp_rows)))
     }
-    custom_label <- function(sp) {
+    custom_label <- function(sp, n_inputs = 0L) {
       cl <- sp$clinical; ph <- sp$public_health
       a <- if (!is.null(cl)) sprintf("%s, %s targets%s, %d–%d", paste(c(if (cl$htn) "HTN", if (cl$dm) "DM"), collapse = " + "),
                                      if (cl$target_basis == "regional_2030") "regional" else "national",
@@ -183,7 +223,8 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
                                      cl$start_year, cl$target_year)
       b <- if (!is.null(ph)) sprintf("%s, %d–%d", paste(c(if (ph$mpower) "MPOWER", if (ph$shake) "SHAKE", if (ph$replace) "REPLACE"), collapse = " + "),
                                      ph$start_year, ph$target_year)
-      paste("Custom:", paste(c(a, b), collapse = "; "))
+      paste0("Custom: ", paste(c(a, b), collapse = "; "),
+             if (n_inputs > 0) sprintf(" · %d custom input value%s", n_inputs, if (n_inputs == 1) "" else "s") else "")
     }
 
     # Exact match or cache hit: show at once, nothing runs.
@@ -205,9 +246,12 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
       pf <- tempfile("seahearts_progress_", fileext = ".txt")
       job$progress_file <- pf
       CUSTOM$runs_started <- CUSTOM$runs_started + 1L
-      job$proc <- callr::r_bg(run_custom_bg, args = list(dir = bundle$dir, spec_json = core$sh_spec_to_json(sp), progress_file = pf),
+      ov <- job$overrides
+      job$proc <- callr::r_bg(run_custom_bg, args = list(dir = bundle$dir, spec_json = core$sh_spec_to_json(sp), progress_file = pf,
+                                                         overrides = if (!is.null(ov) && nrow(ov)) as.data.frame(ov) else NULL),
                               supervise = TRUE, package = FALSE)
-      job$started <- Sys.time(); job$status <- "running"; job$progress <- c(0, length(core$sh_spec_normalise(sp)$geography))
+      g <- core$sh_spec_normalise(sp)$geography
+      job$started <- Sys.time(); job$status <- "running"; job$progress <- c(0, length(g) + n_comparator(ov, g))
     }
     release <- function() {
       CUSTOM$active <- setdiff(CUSTOM$active, token); CUSTOM$queue <- setdiff(CUSTOM$queue, token)
@@ -216,8 +260,8 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
       if (!is.null(job$progress_file)) unlink(job$progress_file)
     }
     observeEvent(input$run, {
-      req(validation()$ok, is.null(match_row()), !job$status %in% c("running", "queued"))
-      job$spec <- spec_d(); job$key <- key(); job$error <- NULL
+      req(validation()$ok, ivalid()$ok, is.null(match_row()), !job$status %in% c("running", "queued"))
+      job$spec <- spec_d(); job$key <- key(); job$error <- NULL; job$overrides <- rel()
       if (length(CUSTOM$active) < lim$max_concurrent) { CUSTOM$active <- c(CUSTOM$active, token); start_job() }
       else { CUSTOM$queue <- c(CUSTOM$queue, token); job$status <- "queued" }
     })
@@ -248,8 +292,9 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
         job$status <- "failed"; job$error <- conditionMessage(if (!is.null(out$parent)) out$parent else out); return()
       }
       sp <- job$spec
-      pol <- core$sh_policy_applicability(sp, model_inputs(bundle)$L$policy_status)
-      stt <- make_state(sp, out$results, out$coverage, pol, "custom", run_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+      pol <- out$policy %||% core$sh_policy_applicability(sp, model_inputs(bundle)$L$policy_status)
+      stt <- make_state(sp, out$results, out$coverage, pol, "custom", run_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+                        ov = job$overrides, run_inputs = out$inputs)
       cache_put(job$key, stt)
       shown(stt); job$status <- "done"
     })
@@ -259,15 +304,21 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
       v <- validation(); m <- match_row(); st <- job$status
       warn <- if (length(v$warnings)) div(class = "alert alert-warning py-1 px-2 mb-0 mt-2 small", role = "status",
                                           tags$strong("⚠ Capped targets: "), paste(v$warnings, collapse = " "))
+      iv <- ivalid()
       body <- if (!v$ok) {
         div(class = "status-line text-danger", role = "alert", "✖ ", if (any(grepl("at least one", v$errors))) "Select at least one intervention." else paste(v$errors, collapse = " "))
+      } else if (!iv$ok && !st %in% c("running", "queued")) {
+        n_e <- length(unique(iv$errors$input_id))
+        div(class = "status-line text-danger d-flex align-items-center gap-2", role = "alert",
+            sprintf("✖ %d custom input value%s must be fixed before a run.", n_e, if (n_e == 1) "" else "s"),
+            actionLink(ns("edit_inputs2"), "Fix on the Inputs tab ▸", class = "ms-auto"))
       } else if (st == "running") {
         invalidateLater(1000)
         el <- as.numeric(difftime(Sys.time(), job$started, units = "secs")); k <- job$progress[1]; n <- job$progress[2]
         rem <- if (k > 0) el / k * (n - k) else n * lim$secs_per_country
         div(class = "status-line d-flex align-items-center gap-2", role = "status", `aria-live` = "polite",
             span(class = "spinner-border spinner-border-sm text-primary", `aria-hidden` = "true"),
-            sprintf("◐ Running: country %d of %d · %s · about %s left", min(k + 1, n), n, fmt_secs(el), fmt_secs(rem)),
+            sprintf("◐ Running: projection %d of %d · %s · about %s left", min(k + 1, n), n, fmt_secs(el), fmt_secs(rem)),
             actionButton(ns("cancel"), "Cancel", class = "btn-sm btn-outline-danger ms-auto"))
       } else if (st == "queued") {
         div(class = "status-line", role = "status", sprintf("◔ Waiting for a free slot: position %d in the queue.", match(token, CUSTOM$queue)),
@@ -277,19 +328,41 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
       } else if (!is.null(cache_get(key()))) {
         div(class = "status-line", role = "status", "● Custom configuration (computed in this session)")
       } else {
-        n <- length(core$sh_spec_normalise(spec_d())$geography)
+        n <- length(geo()) + n_comparator(rel(), geo())
         div(class = "status-line d-flex align-items-center gap-2", role = "status",
-            sprintf("○ Not precomputed · estimated %s", fmt_secs(n * lim$secs_per_country)),
-            actionButton(ns("run"), "▶ Run", class = "btn-sm btn-primary ms-auto"))
+            sprintf("○ Not precomputed%s · estimated %s", if (nrow(rel())) " (custom inputs)" else "", fmt_secs(n * lim$secs_per_country)),
+            actionButton(ns("run"), "▶ Run custom scenario", class = "btn-sm btn-primary ms-auto"))
       }
       err <- if (st == "failed") div(class = "alert alert-danger py-1 px-2 mt-2 mb-0 small", role = "alert", "Run failed: ", job$error, " The configuration is kept; no partial results are shown.")
              else if (st == "cancelled") div(class = "small text-secondary mt-1", "Run cancelled.")
       div(class = "card card-body py-2", body, warn, err)
     })
+    outdated <- reactive({ s <- shown(); !is.null(s) && !identical(s$key, key()) })
     output$stale <- renderUI({
-      s <- shown(); if (is.null(s) || !isTRUE(validation()$ok)) return(NULL)
-      if (!identical(s$key, key())) div(class = "alert alert-secondary py-1 px-2 small", role = "status", "Results shown are for the previous configuration.")
+      if (!outdated()) return(NULL)
+      div(class = "alert alert-warning py-1 px-2 small", role = "status",
+          tags$strong("⚠ Outdated. "), "Results shown are for the previous configuration or input values.",
+          if (is.null(match_row()) && isTRUE(validation()$ok)) " Select ▶ Run custom scenario to update them.")
     })
+    # inputs summary in the configuration card
+    if (has_inputs) output$inputs_note <- renderUI({
+      r <- rel(); n_all <- length(overrides())
+      ch <- inputs_changed_table(bundle, r, geo())
+      other <- n_all - nrow(ch)
+      tagList(
+        p(class = "small mb-1", if (!nrow(ch)) "Base estimates from the input workbooks."
+          else tagList(span(class = "badge text-bg-primary me-1", sprintf("%d custom value%s", nrow(ch), if (nrow(ch) == 1) "" else "s")),
+                       "apply to this location.")),
+        if (nrow(ch)) tags$ul(class = "small mb-1 ps-3", lapply(utils::head(seq_len(nrow(ch)), 4), function(i)
+          tags$li(sprintf("%s – %s: %s (base %s)", ch$location[i], ch$label[i], ch$custom[i], ch$base[i])))),
+        if (nrow(ch) > 4) p(class = "small text-secondary mb-1", sprintf("and %d more", nrow(ch) - 4)),
+        if (other > 0) p(class = "small text-secondary mb-1", sprintf("%d value%s set for other countries %s not apply here.", other, if (other == 1) "" else "s", if (other == 1) "does" else "do")),
+        actionLink(ns("edit_inputs"), "Review or edit inputs ▸", class = "small"))
+    })
+    if (is.function(on_edit_inputs)) {
+      observeEvent(input$edit_inputs, on_edit_inputs())
+      observeEvent(input$edit_inputs2, on_edit_inputs())
+    }
     output$has_result <- reactive(!is.null(shown()))
     outputOptions(output, "has_result", suspendWhenHidden = FALSE)
 
@@ -310,10 +383,19 @@ custom_server <- function(id, bundle, prefill = reactive(NULL)) {
     results_card_server("card", bundle, st_card,
                         location = reactive(input$loc %||% st_card()$locations[1]),
                         measure = reactive(input$measure %||% "deaths_averted"),
-                        window = reactive(input$window %||% c(2026L, 2050L)))
+                        window = reactive(input$window %||% c(2026L, 2050L)), outdated = outdated)
     output$dl_json <- downloadHandler(filename = function() sprintf("seahearts_configuration_%s.json", substr(shown()$spec_hash, 1, 10)),
-                                      content = function(file) writeLines(shown()$spec_json, file))
+                                      content = function(file) writeLines(config_json(shown()), file))
   })
+}
+
+# Configuration JSON for download: the canonical specification plus, when the
+# run used them, the custom input values (model scale) under "custom_inputs".
+config_json <- function(s) {
+  ch <- s$inputs$changed
+  if (is.null(ch) || !nrow(ch)) return(s$spec_json)
+  ci <- jsonlite::toJSON(stats::setNames(as.list(ch$value), ch$input_id), auto_unbox = TRUE, digits = I(15))
+  sub("}$", paste0(",\"custom_inputs\":", ci, "}"), s$spec_json)
 }
 
 fmt_secs <- function(s) if (!is.finite(s)) "–" else if (s < 60) sprintf("%d s", max(1L, as.integer(round(s)))) else sprintf("%d min %02d s", as.integer(s %/% 60), as.integer(round(s %% 60)))

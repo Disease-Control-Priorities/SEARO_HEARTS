@@ -14,7 +14,10 @@ India, Maldives, Myanmar, Nepal, Sri Lanka, Thailand and Timor-Leste.
 **How results are produced.** Every configuration is one joint projection of a well–sick–dead model by single year
 of age, sex and cause (2017–2050), compared with its comparator. *Averted* means comparator minus scenario. Results of
 different configurations are never added together. The Results page shows a precomputed catalogue. Custom results
-run the same model code and the same locked inputs on demand.
+run the same model code on demand, with the base inputs or with custom input values entered on the Inputs tab. A
+custom value recalculates the quantities that depend on it (for example coverage rates from prevalence, or exposure
+targets from current policy levels) and the comparator where it changes; precomputed results are never scaled.
+Custom values are kept for one browser session only.
 
 **Status.** These are preliminary projections that use development inputs, some of them mock or provisional (see
 the method flags below). They are subject to revision. No uncertainty intervals are shown yet.

@@ -32,18 +32,24 @@ load_app_bundle <- function(dir = ".") {
   }
   b <- tryCatch(list(
     catalogue = rd("data/catalogue.csv"), results = rd("data/results.rds"), coverage = rd("data/coverage.rds"),
-    policy = rd("data/policy.csv"), defs = rd("data/definitions.csv"), population = rd("data/population.csv")),
+    policy = rd("data/policy.csv"), defs = rd("data/definitions.csv"), population = rd("data/population.csv"),
+    inputs = if ("data/inputs.rds" %in% files$path) rd("data/inputs.rds") else NULL),     # model inputs (Inputs tab)
     error = function(e) NULL)
   if (is.null(b)) return(err("data/", "a data file cannot be read"))
   need <- list(catalogue = c("scenario_id", "spec_hash", "starting_point", "role", "label", "window_default_start"),
                results = c("scenario_id", "location_id", "measure", "cause", "year", "value"),
                coverage = c("scenario_id", "location_id", "condition", "cascade_stage", "series", "year", "rate"),
                policy = c("scenario_id", "measure_id", "location_id", "scenario_status"),
-               defs = c("type", "id", "label", "description", "views"), population = c("location_id", "year", "person_years"))
+               defs = c("type", "id", "label", "description", "views"), population = c("location_id", "year", "person_years"),
+               inputs = c("input_id", "location_id", "tab", "section", "label", "kind", "base_value", "min_value", "max_value",
+                          "editable", "display", "display_scale", "display_unit", "decimals", "unit", "value_status", "source",
+                          "sort_order"))
+  if (is.null(b$inputs)) need$inputs <- NULL
   for (n in names(need)) {
     miss <- setdiff(need[[n]], names(b[[n]]))
     if (length(miss)) return(err(sprintf("data/%s", n), paste("missing columns:", paste(miss, collapse = ", "))))
   }
+  if (!is.null(b$inputs)) data.table::setorderv(b$inputs, "sort_order")
   data.table::setkeyv(b$results, c("scenario_id", "location_id", "measure", "cause", "year"))
   b$population[, person_years := as.numeric(person_years)]      # window sums exceed the integer range
   core <- new.env(parent = globalenv())

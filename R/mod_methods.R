@@ -3,11 +3,13 @@
 methods_ui <- function(id) {
   ns <- NS(id)
   layout_columns(col_widths = c(12, 6, 6, 12, 12, 12), fill = FALSE,
-    card(card_header("About this tool"), card_body(uiOutput(ns("about")))),
+    card(card_header("Model overview"), card_body(uiOutput(ns("about")))),
     card(card_header("How to read the results"), card_body(uiOutput(ns("measures")))),
     card(card_header("Starting points and comparators"), card_body(uiOutput(ns("presets")))),
-    card(card_header("Locked parameters"), card_body(class = "small", p(class = "text-secondary",
-         "These are fixed in every projection and cannot be changed anywhere in the tool."), tableOutput(ns("locked")))),
+    card(card_header("Model parameters"), card_body(class = "small", p(class = "text-secondary",
+         "Every precomputed projection uses these values. For a custom run, the diabetes partial-control weight, the clinical",
+         "effect lag and the IHD rate ratio can be changed on the Inputs tab, together with country inputs and public-health",
+         "parameters; the other items are fixed."), tableOutput(ns("locked")))),
     card(card_header("Precomputed catalogue"), card_body(class = "small", div(class = "table-responsive", tableOutput(ns("catalogue"))))),
     card(card_header("Data release and downloads"), card_body(uiOutput(ns("release")),
       div(class = "d-flex flex-wrap gap-2 mt-2",

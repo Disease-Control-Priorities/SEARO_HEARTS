@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0",
-  "release_id": "SEAHEARTS-APP-1e535f30",
+  "release_id": "SEAHEARTS-APP-b2ba43c2",
   "status": "preliminary",
   "production_mode": false,
   "mock_inputs": {
@@ -10,8 +10,9 @@
   "export": {
     "commit": "44bf986fcfbf35dbf4a35d4cc31d64dd6e3512a6",
     "dirty": true,
-    "exported_at": "2026-12-08T03:37:56Z",
-    "script_sha256": "d973cc26a8f7779811a10b2b46473107ea97a792479077cefe7a96586996c92b"
+    "exported_at": "2026-12-09T01:51:18Z",
+    "script_sha256": "31a2b9f206c1c4f933c983e77b0b1cd0a9a25e53f306fc17fa59d67c68361d28",
+    "custom_inputs_sha256": "13d4f6c9e891a0d441ed7d2fdaddf6be1a44a9de920f7d7c3ac66887d0ddb82e"
   },
   "model_runs": [
     {
@@ -75,15 +76,21 @@
     },
     {
       "path": "data/definitions.csv",
-      "sha256": "3407eb5b28dc394b906ee9187cebec57d3b8325b22e754aa2b938bf3932000aa",
-      "rows": 118,
-      "bytes": 12460
+      "sha256": "ae4f96187ca8275eacc01d9f17fc53acd4c8fb5d0288ad582557039afaf07cec",
+      "rows": 144,
+      "bytes": 14237
     },
     {
       "path": "data/population.csv",
       "sha256": "beb3fa13dd7df8b9981f5151f25e854775dec77b88ca6c85caf99eb83eb91475",
       "rows": 297,
       "bytes": 5701
+    },
+    {
+      "path": "data/inputs.rds",
+      "sha256": "1a117a99440f53f91eeab70d2f4b5bef8226fa703acfde54b75168096f63214e",
+      "rows": 317,
+      "bytes": 10666
     },
     {
       "path": "model/R/engine.R",
@@ -116,6 +123,11 @@
       "bytes": 7685
     },
     {
+      "path": "model/R/custom_inputs.R",
+      "sha256": "13d4f6c9e891a0d441ed7d2fdaddf6be1a44a9de920f7d7c3ac66887d0ddb82e",
+      "bytes": 22824
+    },
+    {
       "path": "model/locked_inputs.rds",
       "sha256": "78f89091e8cb5360ec2f843633f26a45bb3e0ce5f2d2dcc689b57446c1bc54dd",
       "bytes": 11308320
@@ -127,7 +139,7 @@
     }
   ],
   "validation": {
-    "passed": ["V01", "V02", "V03", "V04", "V05", "V06", "V07", "V08", "V09", "V10", "V11", "V12", "V13", "V14", "V15", "V17", "V18", "V19", "V20", "V23", "V22", "V16"],
+    "passed": ["V01", "V02", "V03", "V04", "V05", "V06", "V07", "V08", "V09", "V10", "V11", "V12", "V13", "V14", "V15", "V17", "V18", "V19", "V20", "V23", "V26", "V27", "V22", "V16"],
     "warnings": "V21 58558 negative averted values (largest |x| 4.86e+04; e.g. FM_CLIN_NAT_100_2026-2030__M, FM_CLIN_NAT_100_2026-2030__MR, FM_CLIN_NAT_100_2026-2030__MS)",
     "verify_app_bundle": {
       "pass": true,
@@ -138,71 +150,71 @@
           "scenario_id": "PP_CLIN",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 29.2688770294189
+          "secs": 33.1005408763885
         },
         {
           "block": "FM-A1",
           "scenario_id": "FM_HTN_REG_100_2026-2030__NONE",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 29.3798880577087
+          "secs": 33.0562350749969
         },
         {
           "block": "FM-A2",
           "scenario_id": "FM_CLIN_NAT_150_2026-2030__NONE",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 29.7946679592133
+          "secs": 32.8146080970764
         },
         {
           "block": "FM-A3",
           "scenario_id": "FM_CLIN_REG_100_2028-2032__NONE",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 29.6104209423065
+          "secs": 33.0439991950989
         },
         {
           "block": "FM-B",
           "scenario_id": "FM_NONE__SR",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 30.7073769569397
+          "secs": 34.0498960018158
         },
         {
           "block": "FM-C1",
           "scenario_id": "FM_CLIN_NAT_100_2026-2030__M",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 34.3552858829498
+          "secs": 38.0982849597931
         },
         {
           "block": "FM-C2",
           "scenario_id": "FM_CLIN_REG_100_2026-2030__MSR",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 25.5452041625977
+          "secs": 28.2172591686249
         },
         {
           "block": "FM-C3",
           "scenario_id": "FM_CLIN_NAT_50_2026-2030__MSR",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 25.1932411193848
+          "secs": 28.2777879238129
         },
         {
           "block": "FM-C4",
           "scenario_id": "FM_CLIN_NAT_100_2026-2040__MSR",
           "max_rel_diff": 0,
           "hash_match": true,
-          "secs": 25.3059449195862
+          "secs": 26.87126994133
         }
       ],
       "single_country_secs": {
-        "IND": 3.18,
-        "MDV": 2.28
+        "IND": 3.69,
+        "MDV": 2.73999999999999
       },
-      "runtime_secs": 64.1830270290375,
-      "verified_at": "2026-12-08T03:36:24Z"
+      "runtime_secs": 94.2616181373596,
+      "verified_at": "2026-12-09T01:50:58Z"
     }
   }
 }

@@ -5,7 +5,10 @@
 #
 # state(): list(key, label, comparator_label, starting_point, impl, run_type,
 #               spec_hash, spec_json, run_at, rows, coverage, policy,
-#               locations, scenario_id, compare = data.table(cid, label, rows))
+#               locations, scenario_id, compare = data.table(cid, label, rows),
+#               inputs = list(n, changed, hash, comparator_recomputed, text))
+#               (inputs: custom input values used by a custom run; absent or
+#               n = 0 means the base estimates from the input workbooks)
 
 results_card_ui <- function(id) {
   ns <- NS(id)
@@ -31,7 +34,7 @@ results_card_ui <- function(id) {
 }
 
 results_card_server <- function(id, bundle, state, location, measure, window, compare_pool = reactive(NULL),
-                                on_customise = NULL) {
+                                on_customise = NULL, outdated = reactive(FALSE)) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     core <- bundle$core; defs <- bundle$defs
@@ -54,10 +57,19 @@ results_card_server <- function(id, bundle, state, location, measure, window, co
         actionLink(ns("customise"), "Customise ▸", class = "ms-2") else NULL
       badge <- if (identical(s$run_type, "custom")) span(class = "badge text-bg-warning ms-2", "Custom configuration (not reviewed by WHO)")
                else if (isTRUE(s$matched)) span(class = "badge text-bg-primary ms-2", paste("Precomputed scenario:", s$label)) else NULL
-      div(class = "context-strip",
-          h2(class = "h5 mb-1", s$label, badge),
+      old <- if (isTRUE(outdated())) span(class = "badge text-bg-secondary ms-2", "Outdated") else NULL
+      ni <- s$inputs$n %||% 0L
+      inp <- if (identical(s$run_type, "custom") || ni > 0)
+        p(class = "mb-0 mt-1 small context-inputs",
+          tags$strong("Inputs: "), if (ni > 0) sprintf("%d custom value%s – %s", ni, if (ni == 1) "" else "s", s$inputs$text)
+                                   else "base estimates from the input workbooks",
+          if (length(s$inputs$comparator_recomputed))
+            sprintf(" · comparator re-projected with these inputs for %s", paste(s$inputs$comparator_recomputed, collapse = ", ")))
+      div(class = paste("context-strip", if (isTRUE(outdated())) "is-outdated"),
+          h2(class = "h5 mb-1", s$label, badge, old),
           p(class = "mb-0 text-secondary",
-            sprintf("vs %s · %s · reporting window %s%s", s$comparator_label, location_label(defs, loc()), fmt_years(w), impl), cust))
+            sprintf("vs %s · %s · reporting window %s%s", s$comparator_label, location_label(defs, loc()), fmt_years(w), impl), cust),
+          inp)
     })
     if (is.function(on_customise)) observeEvent(input$customise, on_customise(state()$scenario_id))
 
@@ -169,10 +181,12 @@ results_card_server <- function(id, bundle, state, location, measure, window, co
       }, numeric(1))
       lab <- if (is_q40()) sprintf("40q30 reduction in %d (percentage points)", window()[2]) else paste(unit_label(m), fmt_years(window()))
       note <- if (isTRUE(pl$combined_invalid)) p(class = "small text-warning-emphasis", reason_text(defs, "combined_invalid")) else NULL
+      inote <- if ((s$inputs$n %||% 0L) > 0)
+        p(class = "small text-secondary", "Precomputed scenarios use the base inputs; this configuration uses your custom input values, and its comparator may differ.")
       tagList(plot_bars(sets$label, vals, lab, highlight = sets$label[sets$cid == s$key],
                         text = if (is_q40()) vapply(vals, fmt_q40_change, "") else NULL),
               p(class = "small text-secondary", "Each bar is a separate joint projection against the same comparator. Bars are not additive."),
-              note)
+              inote, note)
     })
 
     # --- Assumptions ----------------------------------------------------------
@@ -186,7 +200,8 @@ results_card_server <- function(id, bundle, state, location, measure, window, co
         tb <- data.table::dcast(at, condition + cascade_stage ~ series, value.var = c("people", "rate", "eligible", "status", "capped"))
         tb <- tb[order(condition != "HTN", cascade_stage)]
         status_lab <- c(reported = "Reported", mock_imputed_backcast = "Imputed (mock)", mock_imputed_ratio = "Imputed (mock)",
-                        mock_methodological_allocation = "Regional allocation (mock)", aggregate = "Aggregate")
+                        mock_methodological_allocation = "Regional allocation (mock)", aggregate = "Aggregate",
+                        custom_input = "Custom input")
         rows <- lapply(seq_len(nrow(tb)), function(i) { r <- tb[i]; tags$tr(
           tags$td(r$condition), tags$td(r$cascade_stage),
           tags$td(sprintf("%s · %s", fmt_count(r$people_comparator), fmt_pct(r$rate_comparator))),
@@ -221,7 +236,8 @@ results_card_server <- function(id, bundle, state, location, measure, window, co
           txt <- if (lid == core$SH_REGION_ID) sprintf("%s · %d of %d achieved", st_short[[r$scenario_status]], r$achieved_n, r$countries_n)
                  else st_short[[r$scenario_status]]
           tags$td(class = paste("ph", r$scenario_status),
-                  title = paste0(full, if (isTRUE(r$introduced_after_oct_2023)) " · introduced after October 2023" else ""),
+                  title = paste0(full, if (isTRUE(r$introduced_after_oct_2023)) " · introduced after October 2023" else "",
+                                 if (identical(r$source_status, "custom_input")) " · policy level from a custom input" else ""),
                   span(`aria-hidden` = "true", txt), span(class = "visually-hidden", full),
                   if (isTRUE(r$introduced_after_oct_2023)) tags$sup("†")) }
         body <- lapply(seq_len(nrow(meas)), function(i) tags$tr(tags$th(scope = "row", class = "fw-normal",
@@ -234,8 +250,21 @@ results_card_server <- function(id, bundle, state, location, measure, window, co
             tags$tbody(body))),
           p(class = "small text-secondary", "Blank policy entries in the source are read as “not achieved”. † Introduced after October 2023: part of the reference (December 2025 policies), so no scenario, including Programme progress, is credited with it."))
       }
-      if (is.null(clin) && is.null(ph)) return(p("No assumptions to show."))
-      tagList(clin, ph)
+      ch <- s$inputs$changed
+      inp <- if (!is.null(ch) && nrow(ch)) {
+        tagList(h3(class = "h6 mt-2", "Custom input values used in this run"),
+          tags$div(class = "table-responsive", tags$table(class = "table table-sm align-middle",
+            tags$thead(tags$tr(tags$th("Location"), tags$th("Input"), tags$th("Base estimate"), tags$th("Custom value"))),
+            tags$tbody(lapply(seq_len(nrow(ch)), function(i) tags$tr(tags$td(ch$location[i]), tags$td(ch$label[i]),
+                                                                       tags$td(ch$base[i]), tags$td(tags$strong(ch$custom[i]))))))),
+          p(class = "small text-secondary", "All other inputs are the base estimates from the input workbooks.",
+            if (length(s$inputs$comparator_recomputed))
+              sprintf(" The comparator (December 2025 coverage and policies, held) was re-projected with these values for %s.",
+                      paste(location_label(defs, s$inputs$comparator_recomputed), collapse = ", "))
+            else " The comparator does not depend on these values and is unchanged."))
+      }
+      if (is.null(clin) && is.null(ph) && is.null(inp)) return(p("No assumptions to show."))
+      tagList(inp, clin, ph)
     })
 
     # --- footer and download --------------------------------------------------
@@ -266,6 +295,10 @@ write_results_csv <- function(file, bundle, s, window) {
            sprintf("# model_core_sha256: %s", mr$model_core_sha256[1]),
            sprintf("# locked_inputs_sha256: %s", mr$locked_inputs_sha256[1]),
            sprintf("# run_type: %s", s$run_type),
+           sprintf("# custom_inputs: %s", if ((s$inputs$n %||% 0L) > 0)
+             paste(sprintf("%s=%s", s$inputs$changed$input_id, trimws(formatC(s$inputs$changed$value, digits = 15, format = "g"))), collapse = "; ")
+             else "none (base estimates from the input workbooks)"),
+           sprintf("# comparator_recomputed: %s", if (length(s$inputs$comparator_recomputed)) paste(s$inputs$comparator_recomputed, collapse = ", ") else "none"),
            sprintf("# run_timestamp: %s", s$run_at %||% mr$run_at[1]),
            sprintf("# window: %d-%d", as.integer(w[1]), as.integer(w[2])),
            "# values: averted = comparator - scenario; full precision; lower/upper reserved (NA)")
