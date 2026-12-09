@@ -1,0 +1,208 @@
+{
+  "schema_version": "2.0",
+  "release_id": "SEAHEARTS-APP-1e535f30",
+  "status": "preliminary",
+  "production_mode": false,
+  "mock_inputs": {
+    "clinical": 74,
+    "public_health": 119
+  },
+  "export": {
+    "commit": "44bf986fcfbf35dbf4a35d4cc31d64dd6e3512a6",
+    "dirty": true,
+    "exported_at": "2026-12-08T03:37:56Z",
+    "script_sha256": "d973cc26a8f7779811a10b2b46473107ea97a792479077cefe7a96586996c92b"
+  },
+  "model_runs": [
+    {
+      "run": "catalogue",
+      "run_at": "2026-12-08T03:26:59Z",
+      "model_run_commit": "44bf986fcfbf35dbf4a35d4cc31d64dd6e3512a6",
+      "model_run_dirty": true,
+      "model_core_sha256": "04249b890fbaa2a44c258446517a950f6312337d9414f2587fc9b5f126bee090",
+      "locked_inputs_sha256": "78f89091e8cb5360ec2f843633f26a45bb3e0ce5f2d2dcc689b57446c1bc54dd",
+      "reference_runs_sha256": "5fed69c6e578ca3341f689932857b6dd8c600445273dfe3352c15445dc70e1fc",
+      "workbook_sha256": {
+        "clinical": "0b31ec73ce9598829851d42c981a8a3386c77e43035b691e03f73a003d770a52",
+        "public_health": "ec639fe1635cd13d78ffacdea110c7186f3b8fef47cc8c99e7e13ef3bc4af47a"
+      },
+      "qa_fail": 0,
+      "qa_flag": 1,
+      "runtime_secs": {
+        "total": 198.514968156815,
+        "projection": 168.811754226685,
+        "per_projection_mean": 2.11945705964015
+      }
+    }
+  ],
+  "settings": {
+    "horizon": [2017, 2050],
+    "results_years": [2024, 2050],
+    "window_defaults": {
+      "programme_progress": [2024, 2050],
+      "future_milestones": [2026, 2050]
+    },
+    "region_label": "WHO South-East Asia Region (10 countries modelled)",
+    "custom_limits": {
+      "max_concurrent": 2,
+      "timeout_secs": 600
+    }
+  },
+  "files": [
+    {
+      "path": "data/catalogue.csv",
+      "sha256": "564bada9a70ef9933e2774abf35f6dfddcbdc2608422959e72dec921e50bff5a",
+      "rows": 41,
+      "bytes": 19776
+    },
+    {
+      "path": "data/results.rds",
+      "sha256": "91f548f8626fa374e93418179a04fae068bf896914afcbbcac240f0f39a0ffd2",
+      "rows": 301158,
+      "bytes": 2829982
+    },
+    {
+      "path": "data/coverage.rds",
+      "sha256": "d3972ae06cb3bdb34ad962224414083a43d8c1f9c102e8d8abd96c943c657230",
+      "rows": 96096,
+      "bytes": 227437
+    },
+    {
+      "path": "data/policy.csv",
+      "sha256": "c4b431f8401b58ec661402208651328bdeec225685b0851866b6d24b063c3e78",
+      "rows": 8151,
+      "bytes": 1461269
+    },
+    {
+      "path": "data/definitions.csv",
+      "sha256": "3407eb5b28dc394b906ee9187cebec57d3b8325b22e754aa2b938bf3932000aa",
+      "rows": 118,
+      "bytes": 12460
+    },
+    {
+      "path": "data/population.csv",
+      "sha256": "beb3fa13dd7df8b9981f5151f25e854775dec77b88ca6c85caf99eb83eb91475",
+      "rows": 297,
+      "bytes": 5701
+    },
+    {
+      "path": "model/R/engine.R",
+      "sha256": "48d7c10fb20c52d74cfe7eddb09c5c53847a5901da55b17bfdda0193c0c14982",
+      "bytes": 10281
+    },
+    {
+      "path": "model/R/dm_cascade.R",
+      "sha256": "9ee837ba76c99ccd0ce09d845699c9f3e698a3c2c33ac1d6e1669f10371d8f58",
+      "bytes": 10734
+    },
+    {
+      "path": "model/R/ph_effects.R",
+      "sha256": "4167faab13d42de726e669ef367d0551be889a9bd9ade336fbc42d2396b91ad6",
+      "bytes": 18814
+    },
+    {
+      "path": "model/R/scenario_spec.R",
+      "sha256": "07f9566e41943940cd16eec0e49b72186ed13c57c6b1bf90b1222ffb53496c30",
+      "bytes": 26706
+    },
+    {
+      "path": "model/R/run_configuration.R",
+      "sha256": "cce88926fe9acc127d62a51c5bc08abb94517e87bb34c3a14ffe7eea69bbb372",
+      "bytes": 21788
+    },
+    {
+      "path": "model/R/outcomes.R",
+      "sha256": "494970ae5c9e47a3c1af4fb15f95c1af91fb1d7e84fab5127c4822ccfd2956f5",
+      "bytes": 7685
+    },
+    {
+      "path": "model/locked_inputs.rds",
+      "sha256": "78f89091e8cb5360ec2f843633f26a45bb3e0ce5f2d2dcc689b57446c1bc54dd",
+      "bytes": 11308320
+    },
+    {
+      "path": "model/reference_runs.rds",
+      "sha256": "5fed69c6e578ca3341f689932857b6dd8c600445273dfe3352c15445dc70e1fc",
+      "bytes": 4129407
+    }
+  ],
+  "validation": {
+    "passed": ["V01", "V02", "V03", "V04", "V05", "V06", "V07", "V08", "V09", "V10", "V11", "V12", "V13", "V14", "V15", "V17", "V18", "V19", "V20", "V23", "V22", "V16"],
+    "warnings": "V21 58558 negative averted values (largest |x| 4.86e+04; e.g. FM_CLIN_NAT_100_2026-2030__M, FM_CLIN_NAT_100_2026-2030__MR, FM_CLIN_NAT_100_2026-2030__MS)",
+    "verify_app_bundle": {
+      "pass": true,
+      "max_rel_diff": 0,
+      "specs": [
+        {
+          "block": "PP",
+          "scenario_id": "PP_CLIN",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 29.2688770294189
+        },
+        {
+          "block": "FM-A1",
+          "scenario_id": "FM_HTN_REG_100_2026-2030__NONE",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 29.3798880577087
+        },
+        {
+          "block": "FM-A2",
+          "scenario_id": "FM_CLIN_NAT_150_2026-2030__NONE",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 29.7946679592133
+        },
+        {
+          "block": "FM-A3",
+          "scenario_id": "FM_CLIN_REG_100_2028-2032__NONE",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 29.6104209423065
+        },
+        {
+          "block": "FM-B",
+          "scenario_id": "FM_NONE__SR",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 30.7073769569397
+        },
+        {
+          "block": "FM-C1",
+          "scenario_id": "FM_CLIN_NAT_100_2026-2030__M",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 34.3552858829498
+        },
+        {
+          "block": "FM-C2",
+          "scenario_id": "FM_CLIN_REG_100_2026-2030__MSR",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 25.5452041625977
+        },
+        {
+          "block": "FM-C3",
+          "scenario_id": "FM_CLIN_NAT_50_2026-2030__MSR",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 25.1932411193848
+        },
+        {
+          "block": "FM-C4",
+          "scenario_id": "FM_CLIN_NAT_100_2026-2040__MSR",
+          "max_rel_diff": 0,
+          "hash_match": true,
+          "secs": 25.3059449195862
+        }
+      ],
+      "single_country_secs": {
+        "IND": 3.18,
+        "MDV": 2.28
+      },
+      "runtime_secs": 64.1830270290375,
+      "verified_at": "2026-12-08T03:36:24Z"
+    }
+  }
+}

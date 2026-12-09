@@ -1,0 +1,119 @@
+type,id,label,short_label,unit,decimals,description,views,reason_code,sort_order,source
+measure,deaths_averted,Deaths averted,Deaths averted,deaths,0,Deaths from the seven modelled causes under the comparator minus deaths under the scenario.,over_time|by_cause|by_country|compare|assumptions,,1,
+measure,cases_averted,New cases averted,New cases averted,cases,0,"New cases averted: first-onset cases of the seven modelled conditions (ischaemic heart disease, ischaemic stroke, haemorrhagic stroke, hypertensive heart disease, type 2 diabetes, CKD due to hypertension, CKD due to type 2 diabetes), summed across conditions. A person who develops two different conditions is counted once for each. Repeat events of the same condition, such as a second heart attack, are not counted, because the model does not track recovery or recurrence.",over_time|by_cause|by_country|compare|assumptions,,2,
+measure,dalys_averted,DALYs averted,DALYs averted,DALYs,0,"Years of life lost (deaths x remaining life expectancy, WPP 2024) plus years lived with disability (prevalent cases x cause-level disability weight, GBD 2023; provisional), comparator minus scenario.",over_time|by_cause|by_country|compare|assumptions,,3,
+measure,q40q30,Modelled-NCD 40q30 (7 causes),40q30,probability,3,"Probability of dying between ages 30 and 70 from the seven modelled causes combined (both sexes), computed from 5-year death rates with WPP population. Not the SDG 3.4 indicator, which also covers cancers and chronic respiratory disease.",over_time|by_country|compare|assumptions,q40q30_not_by_cause,4,
+reason_code,q40q30_not_by_cause,Not split by cause,Not split by cause,,,40q30 is a single probability of dying between ages 30 and 70 from the seven modelled causes combined; it is not split by cause.,,,,
+reason_code,single_country_run,Region run needed,Region run needed,,,Run the region to compare countries.,,,,
+reason_code,combined_invalid,Combined unavailable,Combined unavailable,,,Combined effects are unavailable in this release.,,,,
+reason_code,custom_unavailable,Custom results unavailable,Custom results unavailable,,,Custom results are not available in this release.,,,,
+reason_code,no_pathway,No modelled pathway,No modelled pathway,,,"Causes with no modelled pathway in this configuration are listed here, not drawn as zero bars.",,,,
+reason_code,crude_rate_note,Crude rate,Crude rate,,,Crude rates are not age-standardised. Differences between countries reflect age structure and baseline disease burden as well as the scenario.,,,,
+location,SEAR,WHO South-East Asia Region (10 countries modelled),Region (10 countries),,,,,,0,
+location,BGD,Bangladesh,Bangladesh,,,,,,1,
+location,BTN,Bhutan,Bhutan,,,,,,2,
+location,IND,India,India,,,,,,3,
+location,LKA,Sri Lanka,Sri Lanka,,,,,,4,
+location,MDV,Maldives,Maldives,,,,,,5,
+location,MMR,Myanmar,Myanmar,,,,,,6,
+location,NPL,Nepal,Nepal,,,,,,7,
+location,PRK,Democratic People's Republic of Korea,Democratic People's Republic of Korea,,,,,,8,
+location,THA,Thailand,Thailand,,,,,,9,
+location,TLS,Timor-Leste,Timor-Leste,,,,,,10,
+cause,all,All seven modelled causes,All seven modelled causes,,,,,,1,
+cause,ihd,Ischaemic heart disease,Ischaemic heart disease,,,,,,2,
+cause,istroke,Ischaemic stroke,Ischaemic stroke,,,,,,3,
+cause,hstroke,Haemorrhagic stroke,Haemorrhagic stroke,,,,,,4,
+cause,hhd,Hypertensive heart disease,Hypertensive heart disease,,,,,,5,
+cause,dm2,Type 2 diabetes,Type 2 diabetes,,,,,,6,
+cause,ckd_htn,CKD due to hypertension,CKD due to hypertension,,,,,,7,
+cause,ckd_dm2,CKD due to type 2 diabetes,CKD due to type 2 diabetes,,,,,,8,
+starting_point,future_milestones,Future milestones,Future milestones,,,"Future milestones (Estimation 2): scale-up from December 2025 coverage and policies to the 2030 milestones. Compared with December 2025 coverage and policies, held.",,,1,
+starting_point,programme_progress,Programme progress,Programme progress,,,"Programme progress (Estimation 1): programme improvement 2024-2025, from pre-programme (June 2024) coverage to achieved December 2025 coverage. Policy changes during 2024-2025 are part of the reference and are not credited.",,,2,
+comparator,PP_COMPARATOR,"Pre-programme coverage (June 2024 reference), held","Pre-programme coverage (June 2024 reference), held",,,"Reference projection: the calibrated baseline, pre-programme (June 2024) coverage held to 2050 and December 2025 policies.",,,,
+comparator,FM_COMPARATOR,"December 2025 coverage and policies, held","December 2025 coverage and policies, held",,,"Achieved December 2025 coverage held after 2025, with December 2025 policies. The same projection as Programme progress HTN + DM.",,,,
+locked_parameter,dm_partial_weight,DM partial-control weight,DM partial-control weight,weight,,0.5,,,,assumptions.rds
+locked_parameter,clinical_effect_lag,Clinical effect lag,Clinical effect lag,years,,4 (linear_ramp_min_max_k_over_L),,,,assumptions.rds
+locked_parameter,clinical_age_gate,Clinical age range,Clinical age range,years,,30-95,,,,assumptions.rds
+locked_parameter,rr_ihd_dm,Relative risk of IHD with diabetes,Relative risk of IHD with diabetes,,,2 (provisional_literature),,,,effect_sizes.rds
+locked_parameter,htn_cf_rho,HTN case-fatality reduction per unit control,HTN case-fatality reduction per unit control,,,ihd 0.24; istroke 0.36; hstroke 0.76; hhd 0.2,,,,00_run_model.R
+locked_parameter,htn_dm_overlap,HTN-DM overlap method,HTN-DM overlap method,,,age_sex_country_specific_from_baseline,,,,assumptions.rds
+locked_parameter,bp_proxy,Blood-pressure distribution proxy,Blood-pressure distribution proxy,,,Democratic People's Republic of Korea: SEARO-pooled proxy,,,,06_run_catalogue.R
+locked_parameter,horizon,Projection horizon,Projection horizon,,,2017-2050,,,,00_run_model.R
+locked_parameter,dm_variant,DM effect variant,DM effect variant,,,primary,,,,00_run_model.R
+locked_parameter,dw_source,Disability weights,Disability weights,,,"GBD 2023 YLD rate / prevalence rate, 2023, by location, cause and sex (cause-level; provisional)",,,,IHME GBD 2023
+locked_parameter,le_source,Remaining life expectancy,Remaining life expectancy,,,"WPP 2024 medium variant national period life table, both sexes; 2024 values held back to 2017",,,,UN WPP 2024
+method_flag,overlap_independence,HTN-DM overlap assumes independence within age and sex,HTN-DM overlap assumes independence within age and sex,,,No joint BP-diabetes distribution is available; development input.,,,,
+method_flag,mock_inputs,Mock or provisional inputs,Mock or provisional inputs,,,Clinical: 74; public health: 119,,,,
+method_flag,regional_targets_mock,Regional targets are provisional,Regional targets are provisional,,,Regional allocations of the 2030 milestones are methodological (mock) allocations.,,,,
+limitation,no_uncertainty,No uncertainty intervals,No uncertainty intervals,,,Point estimates only; lower and upper columns are reserved.,,,,
+limitation,seven_causes,Seven modelled causes,Seven modelled causes,,,"Outcomes cover ischaemic heart disease, stroke (ischaemic and haemorrhagic), hypertensive heart disease, type 2 diabetes and CKD due to hypertension or type 2 diabetes.",,,,
+limitation,crude_rates,Crude rates,Crude rates,,,"Country rates are crude, not age-standardised.",,,,
+field,catalogue.scenario_id,scenario_id,scenario_id,character,,,,,,data/catalogue
+field,catalogue.spec_hash,spec_hash,spec_hash,character,,,,,,data/catalogue
+field,catalogue.starting_point,starting_point,starting_point,character,,,,,,data/catalogue
+field,catalogue.role,role,role,character,,,,,,data/catalogue
+field,catalogue.comparator_id,comparator_id,comparator_id,character,,,,,,data/catalogue
+field,catalogue.alias_of,alias_of,alias_of,character,,,,,,data/catalogue
+field,catalogue.family,family,family,character,,,,,,data/catalogue
+field,catalogue.htn,htn,htn,logical,,,,,,data/catalogue
+field,catalogue.dm,dm,dm,logical,,,,,,data/catalogue
+field,catalogue.mpower,mpower,mpower,logical,,,,,,data/catalogue
+field,catalogue.shake,shake,shake,logical,,,,,,data/catalogue
+field,catalogue.replace,replace,replace,logical,,,,,,data/catalogue
+field,catalogue.target_basis,target_basis,target_basis,character,,,,,,data/catalogue
+field,catalogue.achievement,achievement,achievement,numeric,,,,,,data/catalogue
+field,catalogue.clin_start_year,clin_start_year,clin_start_year,integer,,,,,,data/catalogue
+field,catalogue.clin_target_year,clin_target_year,clin_target_year,integer,,,,,,data/catalogue
+field,catalogue.ph_start_year,ph_start_year,ph_start_year,integer,,,,,,data/catalogue
+field,catalogue.ph_target_year,ph_target_year,ph_target_year,integer,,,,,,data/catalogue
+field,catalogue.label,label,label,character,,,,,,data/catalogue
+field,catalogue.short_label,short_label,short_label,character,,,,,,data/catalogue
+field,catalogue.description,description,description,character,,,,,,data/catalogue
+field,catalogue.group,group,group,character,,,,,,data/catalogue
+field,catalogue.comparator_label,comparator_label,comparator_label,character,,,,,,data/catalogue
+field,catalogue.window_default_start,window_default_start,window_default_start,integer,,,,,,data/catalogue
+field,catalogue.window_default_end,window_default_end,window_default_end,integer,,,,,,data/catalogue
+field,catalogue.impl_start_year,impl_start_year,impl_start_year,integer,,,,,,data/catalogue
+field,catalogue.impl_end_year,impl_end_year,impl_end_year,integer,,,,,,data/catalogue
+field,catalogue.is_default,is_default,is_default,logical,,,,,,data/catalogue
+field,catalogue.compare_default,compare_default,compare_default,logical,,,,,,data/catalogue
+field,catalogue.sort_order,sort_order,sort_order,integer,,,,,,data/catalogue
+field,catalogue.status,status,status,character,,,,,,data/catalogue
+field,catalogue.note,note,note,character,,,,,,data/catalogue
+field,results.scenario_id,scenario_id,scenario_id,character,,,,,,data/results
+field,results.location_id,location_id,location_id,character,,,,,,data/results
+field,results.measure,measure,measure,character,,,,,,data/results
+field,results.cause,cause,cause,character,,,,,,data/results
+field,results.year,year,year,integer,,,,,,data/results
+field,results.value,value,value,numeric,,,,,,data/results
+field,results.lower,lower,lower,numeric,,,,,,data/results
+field,results.upper,upper,upper,numeric,,,,,,data/results
+field,coverage.scenario_id,scenario_id,scenario_id,character,,,,,,data/coverage
+field,coverage.location_id,location_id,location_id,character,,,,,,data/coverage
+field,coverage.condition,condition,condition,character,,,,,,data/coverage
+field,coverage.cascade_stage,cascade_stage,cascade_stage,character,,,,,,data/coverage
+field,coverage.series,series,series,character,,,,,,data/coverage
+field,coverage.year,year,year,integer,,,,,,data/coverage
+field,coverage.rate,rate,rate,numeric,,,,,,data/coverage
+field,coverage.people,people,people,numeric,,,,,,data/coverage
+field,coverage.eligible,eligible,eligible,numeric,,,,,,data/coverage
+field,coverage.status,status,status,character,,,,,,data/coverage
+field,coverage.capped,capped,capped,logical,,,,,,data/coverage
+field,policy.scenario_id,scenario_id,scenario_id,character,,,,,,data/policy
+field,policy.framework,framework,framework,character,,,,,,data/policy
+field,policy.package_id,package_id,package_id,character,,,,,,data/policy
+field,policy.measure_id,measure_id,measure_id,character,,,,,,data/policy
+field,policy.measure_label,measure_label,measure_label,character,,,,,,data/policy
+field,policy.model_use,model_use,model_use,character,,,,,,data/policy
+field,policy.lever_id,lever_id,lever_id,character,,,,,,data/policy
+field,policy.location_id,location_id,location_id,character,,,,,,data/policy
+field,policy.baseline_status,baseline_status,baseline_status,character,,,,,,data/policy
+field,policy.scenario_status,scenario_status,scenario_status,character,,,,,,data/policy
+field,policy.achieved_n,achieved_n,achieved_n,integer,,,,,,data/policy
+field,policy.countries_n,countries_n,countries_n,integer,,,,,,data/policy
+field,policy.source_status,source_status,source_status,character,,,,,,data/policy
+field,policy.introduced_after_oct_2023,introduced_after_oct_2023,introduced_after_oct_2023,logical,,,,,,data/policy
+field,population.location_id,location_id,location_id,character,,,,,,data/population
+field,population.year,year,year,integer,,,,,,data/population
+field,population.person_years,person_years,person_years,numeric,,,,,,data/population

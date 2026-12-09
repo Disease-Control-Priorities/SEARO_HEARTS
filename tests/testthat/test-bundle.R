@@ -1,0 +1,47 @@
+test_that("the published bundle loads and matches its manifest", {
+  expect_true(isTRUE(BUNDLE$ok), info = paste(unlist(BUNDLE$error), collapse = ": "))
+  expect_true(BUNDLE$custom_available)
+  expect_match(BUNDLE$manifest$release_id, "^SEAHEARTS-APP-[0-9a-f]{8}$")
+  expect_true(isTRUE(BUNDLE$manifest$validation$verify_app_bundle$pass))
+  expect_setequal(unique(BUNDLE$results$scenario_id), BUNDLE$catalogue[role == "scenario" & status == "ok", scenario_id])
+  for (f in c("sh_window_summary", "sh_run_configuration", "sh_validate_spec", "sh_spec_hash"))
+    expect_true(exists(f, BUNDLE$core, inherits = FALSE), info = f)
+})
+
+test_that("Q10: without both model RDS files the app starts and Custom results is unavailable", {
+  d <- copy_bundle_light(); on.exit(unlink(d, recursive = TRUE, force = TRUE))
+  b <- load_app_bundle(d)
+  expect_true(b$ok)
+  expect_false(b$custom_available)
+  html <- as.character(custom_ui("custom", b))
+  expect_match(html, "alert-secondary", fixed = TRUE)
+  expect_false(grepl("Run", html, fixed = TRUE))
+})
+
+test_that("one model file alone, a corrupted file or no manifest gives a named error", {
+  d <- copy_bundle_light(); on.exit(unlink(d, recursive = TRUE, force = TRUE))
+  writeLines("x", file.path(d, "model", "reference_runs.rds"))          # only one of the pair present
+  b <- load_app_bundle(d)
+  expect_false(b$ok); expect_equal(b$error$file, "model/locked_inputs.rds"); expect_match(b$error$check, "missing")
+  unlink(file.path(d, "model", "reference_runs.rds"))
+  cat("tampered\n", file = file.path(d, "data", "catalogue.csv"), append = TRUE)
+  b <- load_app_bundle(d)
+  expect_false(b$ok); expect_equal(b$error$file, "data/catalogue.csv"); expect_match(b$error$check, "checksum")
+  unlink(file.path(d, "data", "manifest.json"))
+  b <- load_app_bundle(d)
+  expect_false(b$ok); expect_equal(b$error$file, "data/manifest.json")
+})
+
+test_that("the startup error page names the file and the check", {
+  d <- copy_bundle_light(); on.exit(unlink(d, recursive = TRUE, force = TRUE))
+  file.copy(file.path(APP_DIR, "app.R"), d)
+  file.copy(file.path(APP_DIR, c("R", "www")), d, recursive = TRUE)
+  cat("tampered\n", file = file.path(d, "data", "policy.csv"), append = TRUE)
+  old <- setwd(d); on.exit(setwd(old), add = TRUE)
+  e <- new.env(parent = globalenv())
+  sys.source("app.R", envir = e)
+  out <- as.character(e$ui)
+  expect_match(out, "The app cannot start", fixed = TRUE)
+  expect_match(out, "data/policy.csv", fixed = TRUE)
+  expect_match(out, "checksum", fixed = TRUE)
+})

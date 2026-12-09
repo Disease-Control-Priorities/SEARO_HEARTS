@@ -1,0 +1,18 @@
+# R / RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+
+# Deployment credentials stay local
+rsconnect/
+
+# Q10: GBD-derived locked model inputs are not pushed until redistribution is cleared.
+# Without them the Results page works and Custom results shows "not available".
+model/locked_inputs.rds
+model/reference_runs.rds
+
+# Interrupted publish leftovers
+*.tmp
+tests/testthat/_snaps/
